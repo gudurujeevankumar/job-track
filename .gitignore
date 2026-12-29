@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+*.env
+!.env.example
+.vercel/
+dist/
+dist-ssr/
+build/
+logs/
+*.log
+*.local
+.DS_Store
+.vscode/
+.idea/
