@@ -1,24 +1,31 @@
-require("dotenv").config()
+require("dotenv").config();
 
-const express = require("express")
-const app = express()
+const express = require("express");
+const app = express();
 
-const connect_db = require("./config/db/db.config")
+app.use(express.json());
+app.use(cookieParser());
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "http://localhost:5050",
+    credentials: true,
+  }),
+);
+
+const connect_db = require("./config/db/db.config");
 
 // Health check API
-app.get("/health",(req,res)=>{
-    res.status(200).json({message : "Server health is good"})
-})
-
+app.get("/health", (req, res) => {
+  res.status(200).json({ message: "Server health is good" });
+});
 
 // Database connection
-connect_db()
+connect_db();
 
+const port = process.env.PORT || 8080;
 
-const port = process.env.PORT || 8080
-
-app.listen(port,()=>{
-    console.log(`
+app.listen(port, () => {
+  console.log(`
 ---------------------------
 JobTrack Backend Started 🚀
 
@@ -27,5 +34,5 @@ Health: http://localhost:${port}/health
 
 Status: Running ✅
 ---------------------------
-`)
-})
+`);
+});
