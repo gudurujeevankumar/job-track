@@ -3,6 +3,7 @@ require("dotenv").config()
 const express = require("express")
 const app = express()
 
+const connect_db = require("./config/db/db.config")
 
 // Health check API
 app.get("/health",(req,res)=>{
@@ -10,11 +11,21 @@ app.get("/health",(req,res)=>{
 })
 
 
+// Database connection
+connect_db()
 
 
-const port = process.env.PORT
+const port = process.env.PORT || 8080
+
 app.listen(port,()=>{
-    console.log(`Server is running on port ${port}
-    check health through below link
-    http://localhost:${port}/health`)
+    console.log(`
+---------------------------
+JobTrack Backend Started 🚀
+
+Server: http://localhost:${port}
+Health: http://localhost:${port}/health
+
+Status: Running ✅
+---------------------------
+`)
 })
