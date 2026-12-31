@@ -27,7 +27,7 @@ connect_db();
 
 
 // Routes
-app.use("/auth",authRouter)
+app.use("/v1/auth",authRouter)
 
 
 const port = process.env.PORT || 8080;
