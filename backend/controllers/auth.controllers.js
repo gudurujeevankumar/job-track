@@ -105,7 +105,7 @@ const register_controller = async (req, res) => {
       },
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Registered successfully! Check email for OTP.",
       email: cleanEmail,
     });
@@ -119,7 +119,7 @@ const register_controller = async (req, res) => {
 
 const verify_otp_controller = async (req, res) => {
   try {
-    const { email, otp, purpose } = req.body || {};
+    const { email, otp } = req.body || {};
 
     // empty field validation
     if (!email || !otp) {
@@ -149,11 +149,8 @@ const verify_otp_controller = async (req, res) => {
       return res.status(400).json({ message: "Invalid OTP code!" });
     }
 
-    if (user.otpPurpose === "reset" && (!purpose || purpose === "reset")) {
-      return res.status(200).json({
-        verified: true,
-        message: "OTP verified! Set your new password.",
-      });
+    if (user.otpPurpose !== "verify") {
+      return res.status(400).json({ message: "Invalid verification OTP" });
     }
 
     user.isVerified = true;
@@ -253,7 +250,7 @@ const login_controller = async (req, res) => {
     }
 
     if (!user.isVerified) {
-      const otp = String(crypto.randomInt(100000, 1000000));
+      const otp = generateOtp();
 
       user.otpCode = otp;
       user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
@@ -314,7 +311,7 @@ const forgot_password_controller = async (req,res) =>{
         return res.status(404).json({message : "Email is not registered!"})
        }
 
-       const otp = await String(crypto.randomInt(100000,1000000))
+       const otp = generateOtp();
        user.otpCode = otp
        user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000)
        user.otpPurpose = "reset"
@@ -331,12 +328,69 @@ const forgot_password_controller = async (req,res) =>{
         }
        })
 
-       res.status(200).json({message : "Reset OTP sent to your email", email: user.email})
+       return res.status(200).json({message : "Reset OTP sent to your email", email: user.email})
     } catch (error) {
         console.error("Forgot Password controller error:", error);
     return res.status(500).json({ message: "Internal server error" });
     }
 }
+
+// 8. Reset Password --> POST /v1/auth/reset-password
+const reset_password_controller = async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body || {};
+
+    if (!email || !otp || !newPassword) {
+      return res
+        .status(400)
+        .json({ message: "Email, OTP, and new password are required" });
+    }
+
+    const passRegex =
+      /^(?=.*?[a-z])(?=.*?[A-Z])(?=.*?[0-9])(?=.*?[!@#$%^&*?]).{8,}$/;
+    if (!passRegex.test(newPassword)) {
+      return res
+        .status(422)
+        .json({ message: "New password doesn't match the requirement" });
+    }
+
+    const user = await USER_MODEL.findOne({
+      email: email.trim().toLowerCase(),
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (!user.otpCode || user.otpPurpose !== "reset") {
+      return res
+        .status(400)
+        .json({ message: "No active reset OTP found. Please request a new one." });
+    }
+
+    if (user.otpExpiresAt < new Date()) {
+      return res.status(400).json({ message: "Reset OTP has expired" });
+    }
+
+    if (user.otpCode !== String(otp).trim()) {
+      return res.status(400).json({ message: "Invalid OTP" });
+    }
+
+    user.password = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    user.isVerified = true;
+    user.otpCode = "";
+    user.otpExpiresAt = null;
+    user.otpPurpose = "";
+    await user.save();
+
+    return res
+      .status(200)
+      .json({ message: "Password updated! You can now sign in." });
+  } catch (error) {
+    console.error("Reset Password controller error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
 
 module.exports = {
   register_controller,
@@ -344,5 +398,6 @@ module.exports = {
   resend_otp_controller,
   login_controller,
   logout_controller,
-  forgot_password_controller
+  forgot_password_controller,
+  reset_password_controller
 };
