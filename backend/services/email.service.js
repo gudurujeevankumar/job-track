@@ -19,7 +19,7 @@ const sendEmail = async ({ to, subject, text, htmlTemplate, variables = {} }) =>
         const transporter = nodemailer.createTransport({
             host,
             port,
-            secure: true,
+            secure: port === 465,
             auth: { user, pass }
         })
 
@@ -39,8 +39,9 @@ const sendEmail = async ({ to, subject, text, htmlTemplate, variables = {} }) =>
 
         // sending mail
         await transporter.sendMail({
-            from,
+            from: from || user,
             to,
+            replyTo: user,
             subject,
             text,
             html
