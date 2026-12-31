@@ -285,9 +285,23 @@ const login_controller = async (req, res) => {
   }
 };
 
+
+//6. Logout controller
+const logout_controller = (_req,res) =>{
+    const isProd = process.env.NODE_ENV === "production"
+    res.clearCookie("token",{
+        httpOnly : true,
+        sameSite : isProd ? "none" : "lax" ,
+        secure : isProd
+    });
+
+    return res.status(200).json({ message: "Logged out successfully" });
+}
+
 module.exports = {
   register_controller,
   verify_otp_controller,
   resend_otp_controller,
   login_controller,
+  logout_controller
 };
