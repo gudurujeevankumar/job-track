@@ -298,10 +298,51 @@ const logout_controller = (_req,res) =>{
     return res.status(200).json({ message: "Logged out successfully" });
 }
 
+
+// 7. Forgot Password 
+const forgot_password_controller = async (req,res) =>{
+    try {
+       const {email} = req.body || {}
+       
+       if(!email){
+        return res.status(400).json({message : "Email is required!"})
+       }
+
+       const user = await USER_MODEL.findOne({email : email.trim().toLowerCase()});
+
+       if(!user){
+        return res.status(404).json({message : "Email is not registered!"})
+       }
+
+       const otp = await String(crypto.randomInt(100000,1000000))
+       user.otpCode = otp
+       user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000)
+       user.otpPurpose = "reset"
+       await user.save()
+
+       await sendEmail({
+        to : user.email,
+        subject : "Reset your JobTrack Password",
+        text : `Hi ${user.name}, your password reset OTP is ${otp}. Valid for 10 minutes.`,
+        htmlTemplate : "resetOtpEmail.html",
+        variables : {
+            NAME : user.name,
+            OTP : otp
+        }
+       })
+
+       res.status(200).json({message : "Reset OTP sent to your email", email: user.email})
+    } catch (error) {
+        console.error("Forgot Password controller error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+    }
+}
+
 module.exports = {
   register_controller,
   verify_otp_controller,
   resend_otp_controller,
   login_controller,
-  logout_controller
+  logout_controller,
+  forgot_password_controller
 };
