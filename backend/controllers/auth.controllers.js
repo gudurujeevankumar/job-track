@@ -7,6 +7,7 @@ const USER_MODEL = require("../models/user.model");
 const sendEmail = require("../services/email.service");
 
 const SALT_ROUNDS = 10;
+const generateOtp = () => String(crypto.randomInt(100000, 1000000));
 
 // 3. Send Cookie and Token (why token - if cookie not works so for fallback)
 //    Main usecase (modularity // usability)
@@ -68,7 +69,7 @@ const register_controller = async (req, res) => {
 
     // Necessary things to store the data
     const hashedPass = await bcrypt.hash(password, SALT_ROUNDS);
-    const otp = String(crypto.randomInt(100000, 1000000));
+    const otp = generateOtp();
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     if (existing && !existing.isVerified) {
@@ -180,4 +181,58 @@ const verify_otp_controller = async (req, res) => {
   }
 };
 
-module.exports = { register_controller, verify_otp_controller };
+
+// 4. Resend OTP controller --> POST v1/auth/resend-otp
+
+const resend_otp_controller = async (req, res) => {
+  try {
+    const { email, purpose = "verify" } = req.body || {};
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await USER_MODEL.findOne({
+      email: email.trim().toLowerCase(),
+    }).select("-password");
+    
+    if (!user) {
+      return res.status(404).json({ message: "Email not found" });
+    }
+
+    const nextPurpose = purpose === "reset" ? "reset" : "verify";
+    if (nextPurpose === "verify" && user.isVerified) {
+      return res.status(400).json({ message: "Email is already verified" });
+    }
+
+    const otp = generateOtp();
+    user.otpCode = otp;
+    user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    user.otpPurpose = nextPurpose;
+    await user.save();
+
+    await sendEmail({
+      to: user.email,
+      subject:
+        nextPurpose === "reset"
+          ? "Reset your JobTrack Password"
+          : "Verify your JobTrack Email",
+      text: `Hi ${user.name}, your JobTrack OTP is ${otp}. Valid for 10 minutes.`,
+      htmlTemplate:
+        nextPurpose === "reset" ? "resetOtpEmail.html" : "verifyOtpEmail.html",
+      variables: {
+        NAME: user.name,
+        OTP: otp,
+      },
+    });
+
+    return res
+      .status(200)
+      .json({ message: "New OTP sent successfully", email: user.email });
+  } catch (error) {
+    console.error("Resend OTP error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+
+module.exports = { register_controller, verify_otp_controller, resend_otp_controller };
