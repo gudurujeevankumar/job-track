@@ -68,7 +68,7 @@ const register_controller = async (req, res) => {
 
     // Necessary things to store the data
     const hashedPass = await bcrypt.hash(password, SALT_ROUNDS);
-    const otpCode = String(crypto.randomInt(100000, 1000000));
+    const otp = String(crypto.randomInt(100000, 1000000));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     if (existing && !existing.isVerified) {
@@ -76,7 +76,7 @@ const register_controller = async (req, res) => {
       existing.greetingName = name.trim().split(" ")[0];
       existing.email = cleanEmail;
       existing.password = hashedPass;
-      existing.otpCode = otpCode;
+      existing.otpCode = otp;
       existing.otpExpiresAt = otpExpiresAt;
       existing.otpPurpose = "verify";
       await existing.save();
@@ -86,7 +86,7 @@ const register_controller = async (req, res) => {
         greetingName: name.trim().split(" ")[0],
         email: cleanEmail,
         password: hashedPass,
-        otpCode,
+        otpCode: otp,
         otpExpiresAt,
         otpPurpose: "verify",
       });
@@ -96,11 +96,11 @@ const register_controller = async (req, res) => {
     await sendEmail({
       to: cleanEmail,
       subject: "Verify your JobTrack Email",
-      text: `Hi ${name}, your verification OTP is ${otpCode}. Valid for 10 minutes.`,
+      text: `Hi ${name}, your verification OTP is ${otp}. Valid for 10 minutes.`,
       htmlTemplate: "verifyOtpEmail.html",
       variables: {
         NAME: name.trim(),
-        OTP: otpCode,
+        OTP: otp,
       },
     });
 
@@ -118,10 +118,10 @@ const register_controller = async (req, res) => {
 
 const verify_otp_controller = async (req, res) => {
   try {
-    const { email, otpCode, otpPurpose } = req.body || {};
+    const { email, otp, purpose } = req.body || {};
     
     // empty field validation
-    if (!email || !otpCode) {
+    if (!email || !otp) {
       return res
         .status(400)
         .json({ message: "Email and 6-digit OTP are required" });
@@ -144,11 +144,11 @@ const verify_otp_controller = async (req, res) => {
     }
 
     // OTP validation
-    if (user.otpCode !== String(otpCode).trim()) {
+    if (user.otpCode !== String(otp).trim()) {
       return res.status(400).json({ message: "Invalid OTP code!" });
     }
 
-    if (user.otpPurpose === "reset" || otpPurpose === "reset") {
+    if (user.otpPurpose === "reset" && (!purpose || purpose === "reset")) {
       return res
         .status(200)
         .json({
