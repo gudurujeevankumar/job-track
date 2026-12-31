@@ -15,6 +15,7 @@ app.use(
 );
 
 const connect_db = require("./config/db/db.config");
+const { authRouter } = require("./routes/auth.routers");
 
 // Health check API
 app.get("/health", (req, res) => {
@@ -23,6 +24,11 @@ app.get("/health", (req, res) => {
 
 // Database connection
 connect_db();
+
+
+// Routes
+app.use("/auth",authRouter)
+
 
 const port = process.env.PORT || 8080;
 
