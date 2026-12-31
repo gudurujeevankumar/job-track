@@ -120,7 +120,7 @@ const register_controller = async (req, res) => {
 const verify_otp_controller = async (req, res) => {
   try {
     const { email, otp, purpose } = req.body || {};
-    
+
     // empty field validation
     if (!email || !otp) {
       return res
@@ -150,12 +150,10 @@ const verify_otp_controller = async (req, res) => {
     }
 
     if (user.otpPurpose === "reset" && (!purpose || purpose === "reset")) {
-      return res
-        .status(200)
-        .json({
-          verified: true,
-          message: "OTP verified! Set your new password.",
-        });
+      return res.status(200).json({
+        verified: true,
+        message: "OTP verified! Set your new password.",
+      });
     }
 
     user.isVerified = true;
@@ -181,7 +179,6 @@ const verify_otp_controller = async (req, res) => {
   }
 };
 
-
 // 4. Resend OTP controller --> POST v1/auth/resend-otp
 
 const resend_otp_controller = async (req, res) => {
@@ -194,7 +191,7 @@ const resend_otp_controller = async (req, res) => {
     const user = await USER_MODEL.findOne({
       email: email.trim().toLowerCase(),
     }).select("-password");
-    
+
     if (!user) {
       return res.status(404).json({ message: "Email not found" });
     }
@@ -234,5 +231,63 @@ const resend_otp_controller = async (req, res) => {
   }
 };
 
+// 5. Login controller
+const login_controller = async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
 
-module.exports = { register_controller, verify_otp_controller, resend_otp_controller };
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email and password needed!" });
+    }
+
+    const user = await USER_MODEL.findOne({ email : email.trim().toLowerCase() });
+
+    if (!user) {
+      return res.status(404).json({ message : "User not found, Register first!"});
+    }
+
+    const isPassMatch = await bcrypt.compare(password, user.password);
+
+    if (!isPassMatch) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    if (!user.isVerified) {
+      const otp = String(crypto.randomInt(100000, 1000000));
+
+      user.otpCode = otp;
+      user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      user.otpPurpose = "verify";
+      await user.save();
+
+      await sendEmail({
+        to: user.email,
+        subject: "Verify your JobTrack email",
+        text: `To verify JobTrack email use this password ${otp}`,
+        htmlTemplate: "verifyOtpEmail.html",
+        variables: {
+          NAME: user.name,
+          OTP: otp,
+        },
+      });
+
+      return res.status(403).json({
+        requiresOtp: true,
+        email: user.email,
+        message: "Please verify your email first. A new OTP was sent.",
+      });
+    }
+
+    return sendCookieAndToken(res, user, "Login successfully");
+  } catch (error) {
+    console.error("Login error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+module.exports = {
+  register_controller,
+  verify_otp_controller,
+  resend_otp_controller,
+  login_controller,
+};
