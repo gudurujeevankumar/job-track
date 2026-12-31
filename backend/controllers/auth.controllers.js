@@ -392,6 +392,16 @@ const reset_password_controller = async (req, res) => {
   }
 };
 
+
+// 9. Get Current User / Verify Token --> GET /v1/auth/me & /v1/auth/verify
+const token_verify_controller = (req, res) => {
+  return res.status(200).json({
+    status: true,
+    message: "Session valid",
+    user: req.user,
+  });
+};
+
 module.exports = {
   register_controller,
   verify_otp_controller,
@@ -399,5 +409,6 @@ module.exports = {
   login_controller,
   logout_controller,
   forgot_password_controller,
-  reset_password_controller
+  reset_password_controller,
+  token_verify_controller,
 };
